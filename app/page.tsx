@@ -17,6 +17,13 @@ const dailyVocabulary = dailyVocabularyData as VocabularyEntry[];
 const vocabularyPageSize = 3;
 const vocabularyPageCount = Math.ceil(dailyVocabulary.length / vocabularyPageSize);
 const vocabularyRowKinds = ["word", "phrase", "answer"] as const;
+const vocabularyCategoryLabels: Record<string, string> = {
+  "СӘЛЕМДЕСУ": "АМАНДАСУ",
+  "ӘДЕПТІ СӨЗ": "СЫПАЙЫ СӨЙЛЕСУ",
+  "АДАМДАР": "ҚАРЫМ-ҚАТЫНАС",
+  "ОРЫН ЖӘНЕ БАҒЫТ": "ОРЫНДАР ЖӘНЕ БАҒЫТ",
+  "КҮНДЕЛІКТІ ӘРЕКЕТ": "КҮНДЕЛІКТІ ІС-ӘРЕКЕТ",
+};
 type UiCopy = typeof uiCopyData.kk;
 const uiCopy = uiCopyData as Record<string, UiCopy>;
 const heroTitleSegments: Record<string, [string, string, string]> = {
@@ -120,7 +127,7 @@ export default function Home() {
   const [isListening, setIsListening] = useState(false);
   const [vocabularyIndex, setVocabularyIndex] = useState(0);
   const [selectedVocabularyId, setSelectedVocabularyId] = useState<number | null>(dailyVocabulary[0]?.id ?? null);
-  const [robotMotion, setRobotMotion] = useState(0);
+  const robotMotion = 0;
   const [sourceText, setSourceText] = useState("");
   const [translation, setTranslation] = useState<TranslationState>({});
   const [selectedLanguageCode, setSelectedLanguageCode] = useState("ҚАЗ");
@@ -128,15 +135,21 @@ export default function Home() {
   const [isTranslating, setIsTranslating] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
   const [speakingLanguage, setSpeakingLanguage] = useState<string | null>(null);
+  const [isRobotSpeaking, setIsRobotSpeaking] = useState(false);
   const [speechError, setSpeechError] = useState("");
   const radioRef = useRef<HTMLAudioElement>(null);
   const generatedAudioRef = useRef<HTMLAudioElement | null>(null);
   const generatedAudioUrlRef = useRef<string | null>(null);
+  const speechRequestRef = useRef<AbortController | null>(null);
+  const speechRunRef = useRef(0);
+  const mouthFrameRef = useRef<number | null>(null);
+  const speechAudioContextRef = useRef<AudioContext | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
   const translationControllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
+  const eyeLookAnimationRef = useRef<Animation | null>(null);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -151,7 +164,11 @@ export default function Home() {
   }, []);
   useEffect(() => () => {
     recognitionRef.current?.stop();
+    speechRequestRef.current?.abort();
     generatedAudioRef.current?.pause();
+    if (mouthFrameRef.current !== null) cancelAnimationFrame(mouthFrameRef.current);
+    void speechAudioContextRef.current?.close();
+    eyeLookAnimationRef.current?.cancel();
     if (generatedAudioUrlRef.current) URL.revokeObjectURL(generatedAudioUrlRef.current);
   }, []);
 
@@ -162,16 +179,34 @@ export default function Home() {
   const vocabularyStart = vocabularyIndex * vocabularyPageSize;
   const currentVocabulary = dailyVocabulary.slice(vocabularyStart, vocabularyStart + vocabularyPageSize).map((item, itemIndex) => ({
     ...item,
+    category: vocabularyCategoryLabels[item.category] ?? item.category,
     kind: vocabularyRowKinds[itemIndex],
     translation: item.translations[selectedLanguage.translateCode] ?? item.translations.en,
   }));
   const selectVocabulary = (item: VocabularyEntry) => {
     setSelectedVocabularyId(item.id);
-    setRobotMotion((current) => current + 1);
+    const eyes = document.querySelector<HTMLElement>(".robot-eyes");
+    if (!eyes) return;
+    eyeLookAnimationRef.current?.cancel();
+    const animation = eyes.animate([
+      { transform: "translateX(0)" },
+      { transform: "translateX(-5%)", offset: 0.42 },
+      { transform: "translateX(-5%)", offset: 0.65 },
+      { transform: "translateX(0)" },
+    ], {
+      duration: 520,
+      easing: "ease-in-out",
+    });
+    eyeLookAnimationRef.current = animation;
+    animation.onfinish = () => {
+      if (eyeLookAnimationRef.current !== animation) return;
+      animation.cancel();
+      eyeLookAnimationRef.current = null;
+    };
   };
   const speakVocabulary = (item: VocabularyEntry) => {
     selectVocabulary(item);
-    createSpeech(item.kazakh, "kk");
+    createSpeech(item.kazakh, "kk", false, true);
   };
   const targetLanguages = ["kk", secondaryLanguageCode];
   const sourceExamples = dailyVocabulary.slice(0, 3).map((item) => item.translations[selectedLanguage.translateCode] ?? item.translations.en);
@@ -309,15 +344,90 @@ export default function Home() {
     recognition.start();
   };
 
-  const createSpeech = async (text: string, language: string, download = false) => {
-    if (!text || speakingLanguage) return;
+  const resetRobotMouth = () => {
+    if (mouthFrameRef.current !== null) cancelAnimationFrame(mouthFrameRef.current);
+    mouthFrameRef.current = null;
+    document.querySelector<HTMLElement>(".robot-mouth")?.style.removeProperty("--mouth-depth");
+    setIsRobotSpeaking(false);
+  };
+
+  const stopGeneratedSpeech = () => {
+    speechRequestRef.current?.abort();
+    speechRequestRef.current = null;
+    const audio = generatedAudioRef.current;
+    generatedAudioRef.current = null;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    if (speechAudioContextRef.current) void speechAudioContextRef.current.close();
+    speechAudioContextRef.current = null;
+    if (generatedAudioUrlRef.current) URL.revokeObjectURL(generatedAudioUrlRef.current);
+    generatedAudioUrlRef.current = null;
+    resetRobotMouth();
+  };
+
+  const trackRobotMouth = (audio: HTMLAudioElement, audioContext: AudioContext) => {
+    const source = audioContext.createMediaElementSource(audio);
+    const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.62;
+    source.connect(analyser);
+    analyser.connect(audioContext.destination);
+    const samples = new Uint8Array(analyser.fftSize);
+    let smoothedLevel = 0;
+
+    const updateMouth = () => {
+      if (audio.paused || audio.ended) {
+        resetRobotMouth();
+        return;
+      }
+      analyser.getByteTimeDomainData(samples);
+      let squareSum = 0;
+      for (const sample of samples) {
+        const normalized = (sample - 128) / 128;
+        squareSum += normalized * normalized;
+      }
+      const rms = Math.sqrt(squareSum / samples.length);
+      const targetLevel = rms < 0.018 ? 0 : Math.min(1, (rms - 0.018) / 0.15);
+      smoothedLevel += (targetLevel - smoothedLevel) * (targetLevel > smoothedLevel ? 0.48 : 0.62);
+      const mouth = document.querySelector<HTMLElement>(".robot-mouth");
+      if (targetLevel === 0 && smoothedLevel < 0.035) {
+        smoothedLevel = 0;
+        mouth?.style.removeProperty("--mouth-depth");
+      } else {
+        const mouthDepth = 7.5 + smoothedLevel * 15;
+        mouth?.style.setProperty("--mouth-depth", `${mouthDepth.toFixed(2)}%`);
+      }
+      mouthFrameRef.current = requestAnimationFrame(updateMouth);
+    };
+
+    mouthFrameRef.current = requestAnimationFrame(updateMouth);
+  };
+
+  const createSpeech = async (text: string, language: string, download = false, animateRobot = false) => {
+    if (!text || (speakingLanguage && !animateRobot)) return;
+    if (animateRobot) stopGeneratedSpeech();
+    const runId = ++speechRunRef.current;
+    const controller = new AbortController();
+    speechRequestRef.current = controller;
     setSpeechError("");
     setSpeakingLanguage(language);
+
+    let audioContext: AudioContext | null = null;
+    if (animateRobot && typeof window.AudioContext !== "undefined") {
+      audioContext = new AudioContext();
+      speechAudioContextRef.current = audioContext;
+      await audioContext.resume();
+    }
+
     try {
       const response = await fetch(`${translatorApiUrl}/speech`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, language }),
+        signal: controller.signal,
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({})) as { detail?: string; error?: string };
@@ -325,6 +435,10 @@ export default function Home() {
       }
 
       const audioUrl = URL.createObjectURL(await response.blob());
+      if (runId !== speechRunRef.current) {
+        URL.revokeObjectURL(audioUrl);
+        return;
+      }
       if (generatedAudioUrlRef.current) URL.revokeObjectURL(generatedAudioUrlRef.current);
       generatedAudioUrlRef.current = audioUrl;
       if (download) {
@@ -333,15 +447,35 @@ export default function Home() {
         link.download = `aisaule-${language}.mp3`;
         link.click();
       } else {
-        generatedAudioRef.current?.pause();
         const audio = new Audio(audioUrl);
         generatedAudioRef.current = audio;
-        await audio.play();
+        await new Promise<void>((resolve, reject) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          audio.onplaying = () => {
+            if (runId !== speechRunRef.current) return;
+            setIsRobotSpeaking(true);
+            if (animateRobot && audioContext) trackRobotMouth(audio, audioContext);
+          };
+          audio.onended = finish;
+          audio.onpause = finish;
+          audio.onerror = () => reject(new Error("Дыбысты ойнату мүмкін болмады."));
+          audio.play().catch(reject);
+        });
       }
     } catch (error) {
-      setSpeechError(error instanceof Error ? error.message : "Дыбыс алынбады.");
+      if (runId === speechRunRef.current && !(error instanceof DOMException && error.name === "AbortError")) {
+        setSpeechError(error instanceof Error ? error.message : "Дыбыс алынбады.");
+      }
     } finally {
-      setSpeakingLanguage(null);
+      if (runId === speechRunRef.current) {
+        stopGeneratedSpeech();
+        setSpeakingLanguage(null);
+      }
     }
   };
 
@@ -414,7 +548,7 @@ export default function Home() {
   };
 
   return (
-    <main data-ready={isReady ? "true" : "false"} data-language={selectedLanguage.translateCode} dir="ltr">
+    <main data-ready={isReady ? "true" : "false"} data-language={selectedLanguage.translateCode} data-robot-speaking={isRobotSpeaking ? "true" : "false"} dir="ltr">
       <audio ref={radioRef} preload="none" src="https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio" onPause={() => setIsListening(false)} onError={() => setIsListening(false)} />
       <header ref={headerRef} className="institutional-header" id="top">
         <div className="institutional-header-inner"><a className="university-brand" href="https://www.kaznaru.edu.kz/" target="_blank" rel="noreferrer" aria-label={`${copy.university} — kaznaru.edu.kz`}><img src="/kaznaru_logo.png" alt="KazNARU" /><span className="university-name-full"><strong>ҚАЗАҚ ҰЛТТЫҚ АГРАРЛЫҚ ЗЕРТТЕУ УНИВЕРСИТЕТІ</strong><small>KAZAKH NATIONAL AGRARIAN RESEARCH UNIVERSITY</small></span><span className="university-name-short"><strong>ҚазҰАЗУ</strong><small>KazNARU</small></span></a><nav className="header-language-list" aria-label={copy.translationFrom}>{interfaceLanguages.map((language) => <button type="button" key={language.code} className={`header-language${language.code === selectedLanguage.code ? " active" : ""}`} disabled={!isReady} onClick={() => selectLanguage(language)} aria-current={language.code === selectedLanguage.code ? "true" : undefined}>{language.code}</button>)}</nav></div>
