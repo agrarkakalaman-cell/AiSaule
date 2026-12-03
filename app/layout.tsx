@@ -4,7 +4,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Ai.Saule — ҚазҰАЗУ студенттеріне қазақ тілі",
   description: "ҚазҰАЗУ-да білім алатын шетелдік студенттерге арналған қазақ тілін үйрену порталы.",
-  icons: { icon: "/favicon.svg" },
+  icons: {
+    icon: [{ url: "/kaznaru_logo.png", type: "image/png" }],
+    shortcut: "/kaznaru_logo.png",
+    apple: "/kaznaru_logo.png",
+  },
   openGraph: {
     title: "Ai.Saule — ҚазҰАЗУ студенттеріне қазақ тілі",
     description: "Шетелдік студенттерге арналған қазақ тілін үйрену порталы.",

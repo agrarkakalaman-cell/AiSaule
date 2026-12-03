@@ -394,3 +394,133 @@ main[data-language="ur"] .translator-wrap h2{font-size:clamp(34px,3vw,44px)}
   .translator-wrap h2,
   main[data-language] .translator-wrap h2{font-size:clamp(30px,8.5vw,35px);line-height:1.08}
 }
+
+/* Dictionary polish: one shared topic, a quiet ground plane, and a level face. */
+.dictionary-scene::before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  right:0;
+  bottom:0;
+  left:7%;
+  height:15px;
+  border-top:1px solid #d8decdb0;
+  border-radius:4px 4px 0 0;
+  background:linear-gradient(180deg,#f1efdddb,#e7ead9b8);
+  box-shadow:0 3px 8px #173b3512;
+  transform:none;
+  transform-origin:center;
+  pointer-events:none;
+}
+.hero-dictionary{z-index:1}
+.dictionary-robot{z-index:3}
+.dictionary-list{position:relative;padding-top:24px;gap:5px}
+.hero-dictionary .dictionary-row{
+  grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr) 34px;
+}
+.hero-dictionary .dictionary-row:not(:has(.dictionary-meaning)){
+  grid-template-columns:minmax(0,1fr) 34px;
+}
+.hero-dictionary .dictionary-row .dictionary-left{display:none}
+.hero-dictionary .dictionary-row:first-child .dictionary-left{
+  position:absolute;
+  top:-19px;
+  left:4px;
+  display:block;
+  width:max-content;
+  max-width:calc(100% - 8px);
+  padding:0;
+  overflow:hidden;
+  color:#668078;
+  font:800 8px/1.2 Arial,sans-serif;
+  letter-spacing:.8px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.hero-dictionary .dictionary-row:first-child{position:static;overflow:visible}
+.dictionary-robot.bow{animation:none!important;transform:none!important}
+.robot-face{top:32.8%;left:34.2%;width:26%;height:17%;transform:rotate(5.5deg);transform-origin:50% 50%}
+.robot-face .robot-eyes{top:3.2%;left:11.5%;width:70%;height:45%;transform:none}
+.robot-face .robot-eyes i{width:20%;height:72%;border-radius:999px;transform-origin:center;animation-delay:0s}
+.robot-face .robot-eyes i:first-child{position:relative;top:-3.3%}
+.robot-face .robot-eyes i:nth-child(2){position:relative;left:-19.4%;animation-delay:0s}
+.robot-mouth{top:56.6%;left:25.3%;width:24%;height:var(--mouth-depth,auto);aspect-ratio:5/1;border:0;background:#020706;border-radius:0 0 50% 50%/0 0 100% 100%;overflow:hidden;transform:none;will-change:height}
+.robot-mouth::before,.robot-mouth::after{content:"";position:absolute;left:0;width:100%;pointer-events:none}
+.robot-mouth::before{z-index:2;top:0;height:auto;aspect-ratio:5/1;border-bottom:2px solid #83f3d7;border-radius:0 0 999px 999px;filter:drop-shadow(0 0 4px #50e8c9)}
+.robot-mouth::after{z-index:1;top:0;bottom:0;border-bottom:2px solid #83f3d7;border-radius:0 0 50% 50%/0 0 100% 100%;filter:drop-shadow(0 0 4px #50e8c9)}
+main[data-robot-speaking="true"] .robot-mouth{animation:none}
+@keyframes robot-mouth-talk{
+  from{top:61%;height:20%;transform:scaleX(.9)}
+  to{top:57%;height:34%;transform:scaleX(1.06)}
+}
+
+@media(max-width:700px){
+  .dictionary-scene::before{right:-2%;bottom:0;left:5%;height:9px}
+  .dictionary-list{padding-top:12px;gap:2px}
+  .hero-dictionary .dictionary-row{
+    grid-template-columns:minmax(0,.68fr) minmax(0,1.32fr) 25px;
+    overflow:hidden;
+  }
+  .hero-dictionary .dictionary-row:not(:has(.dictionary-meaning)){
+    grid-template-columns:minmax(0,1fr) 25px;
+  }
+  .hero-dictionary .dictionary-row strong,
+  .hero-dictionary .dictionary-row .dictionary-meaning{
+    min-width:0;
+    max-height:2.04em;
+    padding:0 2px;
+    overflow:hidden;
+    font-size:clamp(8px,2.25vw,9.5px);
+    line-height:1.02;
+    overflow-wrap:anywhere;
+  }
+  .hero-dictionary .dictionary-row strong{font-size:clamp(7.8px,2.12vw,9px)}
+  .hero-dictionary .dictionary-row:first-child{overflow:visible}
+  .hero-dictionary .dictionary-row:first-child .dictionary-left{top:-10px;font-size:6px;letter-spacing:.55px}
+  .hero-dictionary .dictionary-pages{min-height:19px;height:19px}
+  .hero-dictionary .dictionary-pages button{width:19px;height:19px}
+  .hero-dictionary .dictionary-row>span:last-child.row-speech{width:19px;height:19px}
+}
+@media(prefers-reduced-motion:reduce){main[data-robot-speaking="true"] .robot-mouth{animation-duration:.45s}}
+
+/* Mobile first-screen cleanup: keep the university identity readable and
+   reserve a clear interaction lane for every dictionary audio control. */
+@media(max-width:700px){
+  .hero-grid{padding-top:18px;padding-bottom:26px;gap:14px}
+  .hero-copy{padding-top:0}
+  .aisaule-lockup{margin-bottom:10px}
+  .aisaule-lockup span{width:29px;height:29px;font-size:9px}
+  .aisaule-lockup strong{font-size:20px}
+  .section-tag.light{margin-bottom:12px;padding:4px 8px;font-size:8px;letter-spacing:.8px}
+  .hero-copy h1,
+  main[data-language] .hero-copy h1{font-size:clamp(31px,9.2vw,37px);line-height:1;letter-spacing:-1px}
+  .hero-copy>p:not(.section-tag){max-width:360px;margin:13px 0 0;font-size:12.5px;line-height:1.48}
+
+  .hero-features{display:flex;flex-wrap:nowrap;gap:7px;margin-top:14px}
+  .hero-features span{width:auto;min-width:0;gap:5px;padding:5px 8px 5px 5px;border:1px solid #d8e7df;border-radius:999px;background:#f7fbf8;color:#355d53;font-size:8px;line-height:1.12;white-space:normal}
+  .hero-features svg{width:25px;height:25px;padding:5px}
+
+  .dictionary-scene{width:100%;margin-left:0;padding-right:52px;padding-bottom:0}
+  .hero-dictionary{width:100%!important;margin-left:0!important}
+  .dictionary-robot{right:-12px;bottom:-12%;width:44%}
+  .monitor-contact-shadow{right:20%;width:68%}
+  .robot-contact-shadow{right:0;width:17%}
+
+  .translator-section{padding:28px 10px}
+  .translator-wrap{padding:18px 12px;border-radius:16px}
+  .translator-label{font-size:8px;letter-spacing:1.35px}
+  .translator-wrap h2,
+  main[data-language] .translator-wrap h2{margin-top:2px;font-size:clamp(27px,7.8vw,32px);letter-spacing:-.8px}
+  .translator-status{margin:10px 0 13px}
+  .translator-workbench{gap:9px}
+  .translator-input-head{min-height:39px}
+  .translator-wrap textarea{min-height:105px;padding:14px;font-size:18px}
+  .central-translate{height:44px}
+  .translator-workbench>.translation-results article{min-height:220px}
+  .translator-workbench>.translation-results header{height:104px;min-height:104px;box-sizing:border-box;padding:9px}
+  .translator-workbench>.translation-results article p{min-height:135px;padding:11px 9px;font-size:15px}
+}
+
+@media(max-width:380px){
+  .hero-features span{padding-right:6px;font-size:7.5px}
+}
